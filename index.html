@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Trip Decider - Made by Nitish</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: #f0f2f5;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 75vw; 
+            height: 75vw;
+            max-width: 300px;
+            max-height: 300px;
+            margin: 0 auto;
+        }
+
+        .wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 8px solid #ffffff;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            position: relative;
+            overflow: hidden;
+            transition: transform 4s cubic-bezier(0.15, 0, 0.2, 1);
+            transform: rotate(0deg);
+        }
+
+        .segment {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 800;
+            font-size: clamp(0.9rem, 4vw, 1.2rem);
+        }
+
+        /* 18 April segment (Top half) */
+        .seg-1 {
+            background-color: #3b82f6; 
+            clip-path: polygon(0 0, 100% 0, 100% 50%, 0 50%);
+        }
+
+        /* 25 April segment (Bottom half) */
+        .seg-2 {
+            background-color: #10b981; 
+            clip-path: polygon(0 50%, 100% 50%, 100% 100%, 0 100%);
+        }
+
+        .date-text-1 {
+            transform: translateY(-50px);
+        }
+
+        .date-text-2 {
+            transform: translateY(50px);
+        }
+
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 25px solid #ef4444;
+            z-index: 10;
+        }
+
+        .center-pin {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px;
+            height: 30px;
+            background: white;
+            border-radius: 50%;
+            z-index: 5;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        #result-box {
+            display: none;
+            animation: fadeInUp 0.5s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-md w-full bg-white rounded-[2.5rem] shadow-2xl p-6 sm:p-10 text-center border border-gray-100">
+        <h1 class="text-2xl font-extrabold text-gray-800 tracking-tight">Trip Date Spinner</h1>
+        <p class="text-blue-600 text-[10px] font-bold uppercase tracking-widest mt-1 mb-8 sm:mb-12">Made by Nitish</p>
+
+        <div class="wheel-container mb-8 sm:mb-12">
+            <div class="pointer"></div>
+            <div id="wheel" class="wheel">
+                <div class="segment seg-1">
+                    <span class="date-text-1">18 APRIL</span>
+                </div>
+                <div class="segment seg-2">
+                    <span class="date-text-2">25 APRIL</span>
+                </div>
+                <div class="center-pin"></div>
+            </div>
+        </div>
+
+        <button id="spin-btn" onclick="startSpin()" class="w-full bg-gray-900 text-white font-bold py-4 rounded-2xl hover:bg-black transition-all transform active:scale-95 shadow-lg outline-none">
+            SPIN THE WHEEL
+        </button>
+
+        <div id="result-box" class="mt-8 p-6 bg-blue-50 border-2 border-blue-100 rounded-3xl">
+            <p class="text-blue-600 text-xs font-bold uppercase tracking-widest mb-1">Trip Confirmed For:</p>
+            <h2 id="winner-text" class="text-3xl font-black text-gray-900"></h2>
+            
+            <button onclick="resetSpin()" class="mt-4 text-[10px] text-blue-500 font-bold uppercase tracking-widest border-b border-blue-200 hover:text-blue-700">
+                Reset & Spin Again
+            </button>
+        </div>
+
+        <div class="mt-8 sm:mt-12 pt-6 border-t border-gray-50 opacity-40">
+            <p class="text-[9px] font-bold tracking-widest text-gray-400 uppercase">Trip Planner Exclusive</p>
+        </div>
+    </div>
+
+    <script>
+        const wheel = document.getElementById('wheel');
+        const spinBtn = document.getElementById('spin-btn');
+        const resultBox = document.getElementById('result-box');
+        const winnerText = document.getElementById('winner-text');
+
+        // Current rotation tracker
+        let currentRotation = 0;
+
+        window.onload = () => {
+            const savedDate = localStorage.getItem('nitish_trip_decision');
+            if (savedDate) {
+                applyFinalState(savedDate, true);
+            }
+        };
+
+        function startSpin() {
+            spinBtn.classList.add('disabled');
+            spinBtn.innerText = "SPINNING...";
+
+            // Randomly pick winner
+            const isApril18 = Math.random() < 0.5;
+            const winner = isApril18 ? "18 APRIL" : "25 APRIL";
+            
+            // Calculate rotation
+            // 18 April is at 0 degrees (top)
+            // 25 April is at 180 degrees (bottom)
+            // To make 25 April come to top, we need to rotate 180 degrees
+            const extraDegrees = isApril18 ? 0 : 180;
+            
+            // 5 full spins + extra
+            const newRotation = currentRotation + (360 * 5) + extraDegrees;
+            currentRotation = newRotation;
+
+            wheel.style.transition = 'transform 4s cubic-bezier(0.15, 0, 0.2, 1)';
+            wheel.style.transform = `rotate(${newRotation}deg)`;
+
+            setTimeout(() => {
+                applyFinalState(winner, false);
+                localStorage.setItem('nitish_trip_decision', winner);
+            }, 4100);
+        }
+
+        function resetSpin() {
+            localStorage.removeItem('nitish_trip_decision');
+            resultBox.style.display = 'none';
+            spinBtn.classList.remove('hidden', 'disabled');
+            spinBtn.innerText = "SPIN THE WHEEL";
+            
+            // Soft reset rotation for next spin
+            currentRotation = 0;
+            wheel.style.transition = 'transform 0.5s ease-out';
+            wheel.style.transform = 'rotate(0deg)';
+        }
+
+        function applyFinalState(date, instant) {
+            spinBtn.classList.add('hidden');
+            winnerText.innerText = date;
+            resultBox.style.display = 'block';
+
+            if (instant) {
+                const degrees = (date === "18 APRIL") ? 0 : 180;
+                wheel.style.transition = 'none';
+                wheel.style.transform = `rotate(${degrees}deg)`;
+                currentRotation = degrees;
+            }
+        }
+    </script>
+</body>
+</html>
